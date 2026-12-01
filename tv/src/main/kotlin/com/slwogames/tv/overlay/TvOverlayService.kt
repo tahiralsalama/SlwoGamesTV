@@ -57,9 +57,9 @@ class TvOverlayService : Service() {
         when (intent?.action) {
             ACTION_TEST -> overlay.renderBlocks(
                 listOf(
-                    AdaptiveBlockUi("رسالة واردة من ليستر: تفقّد الهاتف!", 0.72f, 0.56f, 0.24f, 0.14f, "#1E3A8A", "#FFFFFF", false),
-                    AdaptiveBlockUi("قائمة المهمات — العثور على المركبة", 0.05f, 0.06f, 0.30f, 0.08f, "#18181B", "#FACC15", false),
-                    AdaptiveBlockUi("تمسّك بموقعك! البوابة القديمة تُفتح الآن.", 0.20f, 0.84f, 0.60f, 0.09f, "#0A0E17", "#FFFFFF", true)
+                    AdaptiveBlockUi(1, "رسالة واردة من ليستر: تفقّد الهاتف!", 0.72f, 0.56f, 0.24f, 0.14f, "#1E3A8A", "#FFFFFF", 242, false),
+                    AdaptiveBlockUi(2, "قائمة المهمات — العثور على المركبة", 0.05f, 0.06f, 0.30f, 0.08f, "#18181B", "#FACC15", 240, false),
+                    AdaptiveBlockUi(3, "تمسّك بموقعك! البوابة القديمة تُفتح الآن.", 0.20f, 0.84f, 0.60f, 0.09f, "#0A0E17", "#FFFFFF", 230, true)
                 )
             )
             ACTION_REFRESH -> refreshMode()
@@ -122,7 +122,7 @@ class TvOverlayService : Service() {
                                     send(Frame.Text(JSONObject().put("type", "auth_result").put("accepted", authed).put("tvName", tvName).toString()))
                                     if (authed) {
                                         _state.update { it.copy(connectedPhone = dev) }
-                                        overlay.renderBlocks(listOf(AdaptiveBlockUi("تم الاتصال بـ $dev بنجاح", 0.25f, 0.84f, 0.50f, 0.08f, "#0A0E17", "#4ADE80", true)), 3000L)
+                                        overlay.renderBlocks(listOf(AdaptiveBlockUi(9999, "تم الاتصال بـ $dev بنجاح", 0.25f, 0.84f, 0.50f, 0.08f, "#0A0E17", "#4ADE80", 238, true)), 3000L)
                                     }
                                 }
                                 "adaptive_frame" -> if (authed) {
@@ -132,6 +132,7 @@ class TvOverlayService : Service() {
                                         val b = arr.getJSONObject(i)
                                         list.add(
                                             AdaptiveBlockUi(
+                                                id = b.optInt("id", 0),
                                                 arabicText = b.optString("ar"),
                                                 normX = b.optDouble("x", 0.2).toFloat(),
                                                 normY = b.optDouble("y", 0.82).toFloat(),
@@ -139,12 +140,19 @@ class TvOverlayService : Service() {
                                                 normH = b.optDouble("h", 0.08).toFloat(),
                                                 bgHex = b.optString("bg", "#0A0E17"),
                                                 fgHex = b.optString("fg", "#FFFFFF"),
-                                                isBottom = b.optBoolean("bottom", true)
+                                                bgAlpha = b.optInt("alpha", 238),
+                                                isBottom = b.optBoolean("bottom", true),
+                                                state = b.optString("state", "LOCKED"),
+                                                remoteFontScale = b.optDouble("fontScale", 1.0).toFloat(),
+                                                replaceBg = b.optBoolean("replaceBg", true)
                                             )
                                         )
                                     }
                                     list.lastOrNull()?.let { last -> _state.update { it.copy(lastText = last.arabicText) } }
                                     overlay.renderBlocks(list)
+                                }
+                                "clear_overlay" -> if (authed) {
+                                    overlay.clearAll()
                                 }
                             }
                         }

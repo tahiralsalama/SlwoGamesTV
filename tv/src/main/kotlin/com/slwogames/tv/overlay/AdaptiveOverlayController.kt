@@ -17,6 +17,7 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 data class AdaptiveBlockUi(
+    val id: Int = 0,
     val arabicText: String,
     val normX: Float,
     val normY: Float,
@@ -24,12 +25,16 @@ data class AdaptiveBlockUi(
     val normH: Float,
     val bgHex: String,
     val fgHex: String,
-    val isBottom: Boolean
+    val bgAlpha: Int = 238,
+    val isBottom: Boolean = true,
+    val state: String = "LOCKED",
+    val remoteFontScale: Float = 1.0f,
+    val replaceBg: Boolean = true
 )
 
 /**
- * Full-screen transparent overlay canvas over HDMI with smooth view-pooling and
- * animated position tracking so moving UI (like GTA phone) glides smoothly with zero flicker.
+ * Full-screen transparent HDMI overlay with persistent ID-based View pooling,
+ * smooth animated motion tracking, background-matched visual replacement, and zero flicker.
  */
 class AdaptiveOverlayController(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
@@ -86,6 +91,17 @@ class AdaptiveOverlayController(private val context: Context) {
         }.getOrDefault(false)
     }
 
+    fun clearAll() {
+        handler.post {
+            hideRunnable?.let { handler.removeCallbacks(it) }
+            canvasLayout?.let { root ->
+                root.removeAllViews()
+                root.visibility = View.GONE
+            }
+            activeViews.clear()
+        }
+    }
+
     fun renderBlocks(blocks: List<AdaptiveBlockUi>, autoHideMs: Long = 9_000L) {
         handler.post {
             if (!attached) {
@@ -105,26 +121,32 @@ class AdaptiveOverlayController(private val context: Context) {
             val screenH = dm.heightPixels
 
             val seenKeys = mutableSetOf<String>()
-            val occurrence = mutableMapOf<String, Int>()
+            val fallbackCount = mutableMapOf<String, Int>()
 
             for (b in blocks) {
-                val count = (occurrence[b.arabicText] ?: 0) + 1
-                occurrence[b.arabicText] = count
-                val key = "${b.arabicText}#$count"
+                val key = if (b.id > 0) {
+                    "id_${b.id}"
+                } else {
+                    val c = (fallbackCount[b.arabicText] ?: 0) + 1
+                    fallbackCount[b.arabicText] = c
+                    "txt_${b.arabicText}#$c"
+                }
                 seenKeys.add(key)
 
                 val bgBase = runCatching { Color.parseColor(b.bgHex) }.getOrDefault(Color.parseColor("#0A0E17"))
-                val bgColor = Color.argb(238, Color.red(bgBase), Color.green(bgBase), Color.blue(bgBase))
+                val alpha = if (b.replaceBg) b.bgAlpha.coerceIn(190, 252) else 175
+                val bgColor = Color.argb(alpha, Color.red(bgBase), Color.green(bgBase), Color.blue(bgBase))
                 val fgColor = runCatching { Color.parseColor(b.fgHex) }.getOrDefault(Color.WHITE)
 
+                val combinedScale = (fontScale * b.remoteFontScale).coerceIn(0.65f, 1.8f)
                 val boxHeightPx = b.normH * screenH
                 val dynamicTextPx = if (b.isBottom) {
-                    (boxHeightPx * 0.56f).coerceIn(26f, 52f) * fontScale
+                    (boxHeightPx * 0.56f).coerceIn(26f, 54f) * combinedScale
                 } else {
-                    (boxHeightPx * 0.58f).coerceIn(18f, 46f) * fontScale
+                    (boxHeightPx * 0.58f).coerceIn(18f, 48f) * combinedScale
                 }
 
-                val padH = (dynamicTextPx * 0.45f).roundToInt().coerceIn(8, 22)
+                val padH = (dynamicTextPx * 0.44f).roundToInt().coerceIn(8, 22)
                 val padV = (dynamicTextPx * 0.18f).roundToInt().coerceIn(3, 12)
 
                 val leftPx = (b.normX * screenW).roundToInt().coerceIn(8, screenW - 80)
@@ -134,20 +156,22 @@ class AdaptiveOverlayController(private val context: Context) {
 
                 val existing = activeViews[key]
                 if (existing != null) {
+                    if (existing.text.toString() != b.arabicText) {
+                        existing.text = b.arabicText
+                    }
                     existing.setTextSize(TypedValue.COMPLEX_UNIT_PX, dynamicTextPx)
                     existing.setTextColor(fgColor)
                     existing.setPadding(padH, padV, padH, padV)
                     existing.minWidth = targetW.coerceAtMost(maxAllowedW)
                     existing.maxWidth = (targetW * 1.25f).roundToInt().coerceAtMost(maxAllowedW)
                     (existing.background as? GradientDrawable)?.apply {
-                        cornerRadius = (dynamicTextPx * 0.35f).coerceIn(6f, 16f)
+                        cornerRadius = (dynamicTextPx * 0.34f).coerceIn(6f, 16f)
                         setColor(bgColor)
                     }
-                    // Smoothly glide to the new moving position without recreating the view!
                     existing.animate()
                         .x(leftPx.toFloat())
                         .y(topPx.toFloat())
-                        .setDuration(110L)
+                        .setDuration(100L)
                         .start()
                 } else {
                     val tv = TextView(context).apply {
@@ -162,7 +186,7 @@ class AdaptiveOverlayController(private val context: Context) {
                         minWidth = targetW.coerceAtMost(maxAllowedW)
                         maxWidth = (targetW * 1.25f).roundToInt().coerceAtMost(maxAllowedW)
                         background = GradientDrawable().apply {
-                            cornerRadius = (dynamicTextPx * 0.35f).coerceIn(6f, 16f)
+                            cornerRadius = (dynamicTextPx * 0.34f).coerceIn(6f, 16f)
                             setColor(bgColor)
                         }
                         x = leftPx.toFloat()
@@ -177,7 +201,6 @@ class AdaptiveOverlayController(private val context: Context) {
                 }
             }
 
-            // Remove views that are no longer on screen
             val toRemove = activeViews.keys.filter { it !in seenKeys }
             for (k in toRemove) {
                 activeViews.remove(k)?.let { v ->
