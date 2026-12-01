@@ -29,8 +29,8 @@ data class AdaptiveBlockUi(
 
 /**
  * Full-screen transparent overlay canvas over HDMI.
- * Draws each translated Arabic block (GTA phone, menus, messages, notifications, dialogues)
- * at its exact normalized coordinates using the exact background color sampled from the game!
+ * Sizes every Arabic box proportionally to the original English text (small words stay small,
+ * large headings stay large) and uses the exact sampled game background color.
  */
 class AdaptiveOverlayController(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
@@ -86,7 +86,7 @@ class AdaptiveOverlayController(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    fun renderBlocks(blocks: List<AdaptiveBlockUi>, autoHideMs: Long = 8_000L) {
+    fun renderBlocks(blocks: List<AdaptiveBlockUi>, autoHideMs: Long = 9_000L) {
         handler.post {
             if (!attached) {
                 attach(useAccessibility = !Settings.canDrawOverlays(context) && SlwoAccessibilityService.isRunning)
@@ -105,8 +105,19 @@ class AdaptiveOverlayController(private val context: Context) {
 
             for (b in blocks) {
                 val bgBase = runCatching { Color.parseColor(b.bgHex) }.getOrDefault(Color.parseColor("#0A0E17"))
-                val bgColor = Color.argb(235, Color.red(bgBase), Color.green(bgBase), Color.blue(bgBase))
+                val bgColor = Color.argb(238, Color.red(bgBase), Color.green(bgBase), Color.blue(bgBase))
                 val fgColor = runCatching { Color.parseColor(b.fgHex) }.getOrDefault(Color.WHITE)
+
+                // Match Arabic font size proportionally to the original English bounding box height!
+                val boxHeightPx = b.normH * screenH
+                val dynamicTextPx = if (b.isBottom) {
+                    (boxHeightPx * 0.56f).coerceIn(26f, 52f) * fontScale
+                } else {
+                    (boxHeightPx * 0.58f).coerceIn(18f, 46f) * fontScale
+                }
+
+                val padH = (dynamicTextPx * 0.45f).roundToInt().coerceIn(8, 22)
+                val padV = (dynamicTextPx * 0.18f).roundToInt().coerceIn(3, 12)
 
                 val tv = TextView(context).apply {
                     text = b.arabicText
@@ -114,21 +125,21 @@ class AdaptiveOverlayController(private val context: Context) {
                     textDirection = View.TEXT_DIRECTION_RTL
                     gravity = if (b.isBottom) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
                     setTextColor(fgColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (b.isBottom) 23f else 17f) * fontScale)
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, dynamicTextPx)
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                    setPadding(22, 10, 22, 10)
+                    setPadding(padH, padV, padH, padV)
                     background = GradientDrawable().apply {
-                        cornerRadius = 14f
+                        cornerRadius = (dynamicTextPx * 0.35f).coerceIn(6f, 16f)
                         setColor(bgColor)
                     }
                 }
 
-                val leftPx = (b.normX * screenW).roundToInt().coerceIn(12, screenW - 120)
-                val topPx = (b.normY * screenH).roundToInt().coerceIn(12, screenH - 70)
-                val minW = (b.normW * screenW).roundToInt().coerceAtLeast(140)
-                val maxW = (screenW - leftPx - 20).coerceAtLeast(140)
-                tv.minWidth = minW.coerceAtMost(maxW)
-                tv.maxWidth = maxW
+                val leftPx = (b.normX * screenW).roundToInt().coerceIn(8, screenW - 80)
+                val topPx = (b.normY * screenH).roundToInt().coerceIn(8, screenH - 48)
+                val targetW = (b.normW * screenW).roundToInt().coerceAtLeast(60)
+                val maxAllowedW = (screenW - leftPx - 12).coerceAtLeast(60)
+                tv.minWidth = targetW.coerceAtMost(maxAllowedW)
+                tv.maxWidth = (targetW * 1.25f).roundToInt().coerceAtMost(maxAllowedW)
 
                 val lp = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
