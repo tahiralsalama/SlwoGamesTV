@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Slwo games TV</string>
+    <string name="accessibility_service_label">ترجمة Slwo games TV التكيفية</string>
+    <string name="accessibility_service_description">يعرض الترجمة العربية بنفس لون خلفية اللعبة فوق مدخل HDMI.</string>
+</resources>
