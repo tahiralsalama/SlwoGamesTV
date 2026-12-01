@@ -28,9 +28,8 @@ data class AdaptiveBlockUi(
 )
 
 /**
- * Full-screen transparent overlay canvas over HDMI.
- * Sizes every Arabic box proportionally to the original English text (small words stay small,
- * large headings stay large) and uses the exact sampled game background color.
+ * Full-screen transparent overlay canvas over HDMI with smooth view-pooling and
+ * animated position tracking so moving UI (like GTA phone) glides smoothly with zero flicker.
  */
 class AdaptiveOverlayController(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
@@ -38,6 +37,7 @@ class AdaptiveOverlayController(private val context: Context) {
     private var canvasLayout: FrameLayout? = null
     private var attached = false
     private var hideRunnable: Runnable? = null
+    private val activeViews = mutableMapOf<String, TextView>()
 
     @Volatile var visible = true
     @Volatile var fontScale = 1.0f
@@ -92,9 +92,10 @@ class AdaptiveOverlayController(private val context: Context) {
                 attach(useAccessibility = !Settings.canDrawOverlays(context) && SlwoAccessibilityService.isRunning)
             }
             val root = canvasLayout ?: return@post
-            root.removeAllViews()
 
             if (!visible || blocks.isEmpty()) {
+                root.removeAllViews()
+                activeViews.clear()
                 root.visibility = View.GONE
                 return@post
             }
@@ -103,12 +104,19 @@ class AdaptiveOverlayController(private val context: Context) {
             val screenW = dm.widthPixels
             val screenH = dm.heightPixels
 
+            val seenKeys = mutableSetOf<String>()
+            val occurrence = mutableMapOf<String, Int>()
+
             for (b in blocks) {
+                val count = (occurrence[b.arabicText] ?: 0) + 1
+                occurrence[b.arabicText] = count
+                val key = "${b.arabicText}#$count"
+                seenKeys.add(key)
+
                 val bgBase = runCatching { Color.parseColor(b.bgHex) }.getOrDefault(Color.parseColor("#0A0E17"))
                 val bgColor = Color.argb(238, Color.red(bgBase), Color.green(bgBase), Color.blue(bgBase))
                 val fgColor = runCatching { Color.parseColor(b.fgHex) }.getOrDefault(Color.WHITE)
 
-                // Match Arabic font size proportionally to the original English bounding box height!
                 val boxHeightPx = b.normH * screenH
                 val dynamicTextPx = if (b.isBottom) {
                     (boxHeightPx * 0.56f).coerceIn(26f, 52f) * fontScale
@@ -119,41 +127,72 @@ class AdaptiveOverlayController(private val context: Context) {
                 val padH = (dynamicTextPx * 0.45f).roundToInt().coerceIn(8, 22)
                 val padV = (dynamicTextPx * 0.18f).roundToInt().coerceIn(3, 12)
 
-                val tv = TextView(context).apply {
-                    text = b.arabicText
-                    layoutDirection = View.LAYOUT_DIRECTION_RTL
-                    textDirection = View.TEXT_DIRECTION_RTL
-                    gravity = if (b.isBottom) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
-                    setTextColor(fgColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_PX, dynamicTextPx)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                    setPadding(padH, padV, padH, padV)
-                    background = GradientDrawable().apply {
-                        cornerRadius = (dynamicTextPx * 0.35f).coerceIn(6f, 16f)
-                        setColor(bgColor)
-                    }
-                }
-
                 val leftPx = (b.normX * screenW).roundToInt().coerceIn(8, screenW - 80)
                 val topPx = (b.normY * screenH).roundToInt().coerceIn(8, screenH - 48)
                 val targetW = (b.normW * screenW).roundToInt().coerceAtLeast(60)
                 val maxAllowedW = (screenW - leftPx - 12).coerceAtLeast(60)
-                tv.minWidth = targetW.coerceAtMost(maxAllowedW)
-                tv.maxWidth = (targetW * 1.25f).roundToInt().coerceAtMost(maxAllowedW)
 
-                val lp = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    leftMargin = leftPx
-                    topMargin = topPx
+                val existing = activeViews[key]
+                if (existing != null) {
+                    existing.setTextSize(TypedValue.COMPLEX_UNIT_PX, dynamicTextPx)
+                    existing.setTextColor(fgColor)
+                    existing.setPadding(padH, padV, padH, padV)
+                    existing.minWidth = targetW.coerceAtMost(maxAllowedW)
+                    existing.maxWidth = (targetW * 1.25f).roundToInt().coerceAtMost(maxAllowedW)
+                    (existing.background as? GradientDrawable)?.apply {
+                        cornerRadius = (dynamicTextPx * 0.35f).coerceIn(6f, 16f)
+                        setColor(bgColor)
+                    }
+                    // Smoothly glide to the new moving position without recreating the view!
+                    existing.animate()
+                        .x(leftPx.toFloat())
+                        .y(topPx.toFloat())
+                        .setDuration(110L)
+                        .start()
+                } else {
+                    val tv = TextView(context).apply {
+                        text = b.arabicText
+                        layoutDirection = View.LAYOUT_DIRECTION_RTL
+                        textDirection = View.TEXT_DIRECTION_RTL
+                        gravity = if (b.isBottom) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
+                        setTextColor(fgColor)
+                        setTextSize(TypedValue.COMPLEX_UNIT_PX, dynamicTextPx)
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        setPadding(padH, padV, padH, padV)
+                        minWidth = targetW.coerceAtMost(maxAllowedW)
+                        maxWidth = (targetW * 1.25f).roundToInt().coerceAtMost(maxAllowedW)
+                        background = GradientDrawable().apply {
+                            cornerRadius = (dynamicTextPx * 0.35f).coerceIn(6f, 16f)
+                            setColor(bgColor)
+                        }
+                        x = leftPx.toFloat()
+                        y = topPx.toFloat()
+                    }
+                    val lp = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT
+                    )
+                    root.addView(tv, lp)
+                    activeViews[key] = tv
                 }
-                root.addView(tv, lp)
+            }
+
+            // Remove views that are no longer on screen
+            val toRemove = activeViews.keys.filter { it !in seenKeys }
+            for (k in toRemove) {
+                activeViews.remove(k)?.let { v ->
+                    v.animate().cancel()
+                    root.removeView(v)
+                }
             }
 
             root.visibility = View.VISIBLE
             hideRunnable?.let { handler.removeCallbacks(it) }
-            val r = Runnable { root.visibility = View.GONE }
+            val r = Runnable {
+                root.removeAllViews()
+                activeViews.clear()
+                root.visibility = View.GONE
+            }
             hideRunnable = r
             handler.postDelayed(r, autoHideMs)
         }
@@ -162,6 +201,7 @@ class AdaptiveOverlayController(private val context: Context) {
     fun detach() {
         handler.post {
             if (attached) runCatching { wm?.removeView(canvasLayout) }
+            activeViews.clear()
             attached = false
         }
     }
