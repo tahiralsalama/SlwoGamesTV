@@ -53,8 +53,9 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.weight(0.36f)
                         ) {
                             Column(modifier = Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Slwo games TV", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Color(0xFF00E5FF))
-                                Text("أدخل هذا الـ IP والرمز في تطبيق الهاتف", fontSize = 12.sp, color = Color(0xFF94A3B8))
+                                Text("SLWO GAMES", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Color(0xFF08BDF5))
+                                Text("TV EXPERIENCE  •  2.0", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00E0F2))
+                                Text("مركز الربط والترجمة الذكية للألعاب", fontSize = 13.sp, color = Color(0xFF9CB2C9))
                                 Box(modifier = Modifier.size(180.dp).background(Color.White, RoundedCornerShape(16.dp)).padding(8.dp)) {
                                     if (qrBmp != null) Image(qrBmp.asImageBitmap(), "QR", Modifier.fillMaxSize())
                                 }
@@ -65,7 +66,7 @@ class MainActivity : ComponentActivity() {
                                     color = if (state.connectedPhone != null) Color(0xFF4ADE80) else Color(0xFFFBBF24),
                                     fontWeight = FontWeight.Bold
                                 )
-                                Text("برمجة وإنشاء طاهر السلامة", fontSize = 12.sp, color = Color(0xFF64748B))
+                                Text("DESIGNED BY TAHIR ALSALAMA", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF64748B))
                             }
                         }
 
