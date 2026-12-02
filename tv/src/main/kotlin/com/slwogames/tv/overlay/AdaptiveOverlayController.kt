@@ -134,7 +134,7 @@ class AdaptiveOverlayController(private val context: Context) {
                 seenKeys.add(key)
 
                 val bgBase = runCatching { Color.parseColor(b.bgHex) }.getOrDefault(Color.parseColor("#0A0E17"))
-                val alpha = if (b.replaceBg) b.bgAlpha.coerceIn(190, 252) else 175
+                val alpha = if (b.replaceBg) b.bgAlpha.coerceIn(0, 255) else 175
                 val bgColor = Color.argb(alpha, Color.red(bgBase), Color.green(bgBase), Color.blue(bgBase))
                 val fgColor = runCatching { Color.parseColor(b.fgHex) }.getOrDefault(Color.WHITE)
 
