@@ -35,7 +35,8 @@ data class TvStatusState(
     val overlayGranted: Boolean = false,
     val visible: Boolean = true,
     val fontScale: Float = 1.0f,
-    val lastText: String = ""
+    val lastText: String = "",
+    val selectedGame: String = "لعبة غير محددة"
 )
 
 class TvOverlayService : Service() {
@@ -119,9 +120,10 @@ class TvOverlayService : Service() {
                                 "auth" -> {
                                     authed = obj.optString("token") == _state.value.token
                                     val dev = obj.optString("deviceName", "Phone")
+                                    val game = obj.optString("gameName", "لعبة غير محددة")
                                     send(Frame.Text(JSONObject().put("type", "auth_result").put("accepted", authed).put("tvName", tvName).toString()))
                                     if (authed) {
-                                        _state.update { it.copy(connectedPhone = dev) }
+                                        _state.update { it.copy(connectedPhone = dev, selectedGame = game) }
                                         overlay.renderBlocks(listOf(AdaptiveBlockUi(9999, "تم الاتصال بـ $dev بنجاح", 0.25f, 0.84f, 0.50f, 0.08f, "#0A0E17", "#4ADE80", 238, true)), 3000L)
                                     }
                                 }
