@@ -42,10 +42,31 @@ class MainActivity : ComponentActivity() {
                         makeQr(qrJson)
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF070B14), Color(0xFF0E172A)))).padding(28.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                            .background(Brush.linearGradient(listOf(Color(0xFF030914), Color(0xFF0B1930))))
+                            .padding(horizontal = 28.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(62.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🎮  SLWO GAMES 2.0", fontSize = 27.sp, fontWeight = FontWeight.Black, color = Color(0xFF08BDF5))
+                            Spacer(Modifier.weight(1f))
+                            Text("TCL  •  Google TV", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEAF5FF))
+                            Spacer(Modifier.width(22.dp))
+                            Text(
+                                if (state.connectedPhone != null) "● الهاتف متصل" else "● بانتظار الهاتف",
+                                fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                color = if (state.connectedPhone != null) Color(0xFF4ADE80) else Color(0xFFFBBF24)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1626)),
                             border = BorderStroke(1.dp, Color(0xFF1E293B)),
@@ -109,6 +130,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
