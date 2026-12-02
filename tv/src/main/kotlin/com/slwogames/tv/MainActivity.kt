@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 else -> HomePage(
                                     qrBmp, state.ip, state.port, state.token, state.connectedPhone,
-                                    state.overlayGranted, state.lastText, state.visible, state.fontScale,
+                                    state.overlayGranted, state.lastText, state.visible, state.fontScale, state.selectedGame,
                                     onPair = { selectedPage = 1 },
                                     onToggle = { TvOverlayService.send(this@MainActivity, TvOverlayService.ACTION_TOGGLE_VIS) },
                                     onSmall = { TvOverlayService.send(this@MainActivity, TvOverlayService.ACTION_FONT_DOWN) },
@@ -224,7 +224,7 @@ private fun PairingPage(qr: Bitmap?, ip: String, port: Int, token: String, phone
 @Composable
 private fun HomePage(
     qr: Bitmap?, ip: String, port: Int, token: String, phone: String?, overlayReady: Boolean,
-    lastText: String, visible: Boolean, fontScale: Float,
+    lastText: String, visible: Boolean, fontScale: Float, selectedGame: String,
     onPair: () -> Unit, onToggle: () -> Unit, onSmall: () -> Unit, onLarge: () -> Unit,
     onTest: () -> Unit, onPermission: () -> Unit
 ) {
@@ -233,6 +233,7 @@ private fun HomePage(
             Panel("حالة النظام", Modifier.fillMaxWidth().weight(0.34f)) {
                 StatusLine("اتصال الهاتف", if (phone != null) "متصل" else "بانتظار الاتصال", if (phone != null) Color(0xFF4ADE80) else Color(0xFFFBBF24))
                 StatusLine("العرض فوق اللعبة", if (overlayReady) "مفعّل" else "غير مفعّل", if (overlayReady) Color(0xFF4ADE80) else Color(0xFFFCA5A5))
+                StatusLine("اللعبة المحددة", selectedGame, SlwoCyan)
                 StatusLine("خدمة الترجمة", if (visible) "جاهزة للعرض" else "مخفية", SlwoCyan)
             }
             Panel("الربط السريع", Modifier.fillMaxWidth().weight(0.66f)) {
